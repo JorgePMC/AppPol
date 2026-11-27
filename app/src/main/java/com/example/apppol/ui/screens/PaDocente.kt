@@ -1,6 +1,7 @@
 package com.example.apppol.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,14 +9,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlaylistAddCheck
+import androidx.compose.material.icons.filled.QuestionAnswer
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,148 +39,188 @@ fun PantallaDocente(
 ) {
     val nombreUsuario by viewModel.nombreUsuario.collectAsState()
     val context = LocalContext.current
-    val verdePrincipal = Color(0xFF1B6717)
+
+    val verdeInstitucional = Color(0xFF134E34)
+    val fondoMarfil = Color(0xFFF6F8F7)
+    val bordeSuave = Color(0xFFCFD8D3)
+    val formaRecta = RoundedCornerShape(6.dp)
+    val formaCampo = RoundedCornerShape(10.dp)
+
+    var tituloAviso by remember { mutableStateOf("") }
+    var mensajeAviso by remember { mutableStateOf("") }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surfaceVariant
+        color = fondoMarfil
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding() // Evita que toque el notch y la barra de batería
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Espacio de resguardo para despejar la barra de estado superior
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            // Cabecera Institucional Docente
+            Surface(
+                shape = formaRecta,
+                color = verdeInstitucional,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Header del Docente
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = verdePrincipal),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
+                    Image(
+                        painter = painterResource(id = R.drawable.logo_carabineros),
+                        contentDescription = "Logo",
+                        modifier = Modifier.size(56.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "GESTIÓN ACADÉMICA DOCENTE",
+                            color = Color(0xFFB7D8C7),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = nombreUsuario,
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Academia de Ciencias Policiales",
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 12.sp
+                        )
+                    }
+                    IconButton(onClick = onNavegarPerfil) {
+                        Icon(Icons.Default.Person, contentDescription = "Perfil", tint = Color.White)
+                    }
+                }
+            }
+
+            Text(
+                text = "OPERACIONES ACADÉMICAS",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = Color(0xFF4A5851)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BotonOpcionDocente(
+                    titulo = "Responder\nConsultas",
+                    icono = Icons.Default.Email,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavegarConsultas
+                )
+                BotonOpcionDocente(
+                    titulo = "Subir Archivo\nAcademico",
+                    icono = Icons.Default.PlaylistAddCheck,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavegarMaterial
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BotonOpcionDocente(
+                    titulo = "Cátedras\na Cargo",
+                    icono = Icons.Default.Book,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavegarAsignaturas
+                )
+                BotonOpcionDocente(
+                    titulo = "Foro de\nEstudiantes",
+                    icono = Icons.Default.QuestionAnswer,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavegarConsultas
+                )
+            }
+
+            // REDACTOR DE COMUNICADO INSTITUCIONAL EN VIVO
+            Surface(
+                shape = formaRecta,
+                color = Color.White,
+                border = BorderStroke(1.dp, bordeSuave),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Campaign, contentDescription = null, tint = verdeInstitucional)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Emitir Comunicado Institucional",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = verdeInstitucional
+                        )
+                    }
+                    Text(
+                        text = "Este mensaje actualizará inmediatamente la pizarra de inicio de todos los alumnos.",
+                        fontSize = 12.sp,
+                        color = Color(0xFF5A6861)
+                    )
+
+                    OutlinedTextField(
+                        value = tituloAviso,
+                        onValueChange = { tituloAviso = it },
+                        label = { Text("Encabezado (Ej: Suspensión o Evaluación)") },
+                        shape = formaCampo,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = mensajeAviso,
+                        onValueChange = { mensajeAviso = it },
+                        label = { Text("Redacte el comunicado oficial...") },
+                        shape = formaCampo,
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Button(
+                        onClick = {
+                            if (mensajeAviso.isNotBlank()) {
+                                viewModel.publicarComunicadoInstitucional(tituloAviso, mensajeAviso) { ok ->
+                                    val msg = if (ok) "Comunicado publicado en inicio de alumnos" else "Publicado localmente"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    tituloAviso = ""
+                                    mensajeAviso = ""
+                                }
+                            } else {
+                                Toast.makeText(context, "Escriba el contenido del comunicado", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = formaRecta,
+                        colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .height(46.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.logo_carabineros),
-                            contentDescription = "Logo",
-                            modifier = Modifier.size(60.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Panel Administrativo",
-                                color = Color(0xFFC8E6C9),
-                                fontSize = 12.sp
-                            )
-                            Text(
-                                text = nombreUsuario,
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Academia de Ciencias Policiales",
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
-                        }
-
-                        // Botón directo al perfil
-                        IconButton(onClick = onNavegarPerfil) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = "Perfil",
-                                tint = Color.White
-                            )
-                        }
+                        Text("PUBLICAR EN PIZARRA INSTITUCIONAL", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
-
-                Text(
-                    text = "Herramientas del Docente",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                // Fila 1: Responder Consultas y Gestión de Material
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    BotonOpcionDocente(
-                        titulo = "Responder\nConsultas",
-                        icono = Icons.Default.Email,
-                        modifier = Modifier.weight(1f),
-                        onClick = onNavegarConsultas
-                    )
-
-                    BotonOpcionDocente(
-                        titulo = "Subir y Depurar\nMaterial",
-                        icono = Icons.Default.PlaylistAddCheck,
-                        modifier = Modifier.weight(1f),
-                        onClick = onNavegarMaterial
-                    )
-                }
-
-                // Fila 2: Mis Asignaturas y Crear Evaluación
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    BotonOpcionDocente(
-                        titulo = "Asignaturas\na Cargo",
-                        icono = Icons.Default.Book,
-                        modifier = Modifier.weight(1f),
-                        onClick = onNavegarAsignaturas
-                    )
-
-                    BotonOpcionDocente(
-                        titulo = "Crear Nueva\nEvaluación",
-                        icono = Icons.Default.Edit,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            Toast.makeText(context, "Para una futura actualización", Toast.LENGTH_SHORT).show()
-                        }
-                    )
-                }
-
-                // Publicar Comunicado Rápido
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("Publicar Aviso a los Alumnos", fontWeight = FontWeight.Bold)
-                        Text("Envíe una notificación a las secciones a su cargo.", fontSize = 12.sp, color = Color.Gray)
-
-                        Button(
-                            onClick = {
-                                Toast.makeText(context, "Comunicado enviado a todas las secciones", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Emitir Aviso")
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -192,19 +232,21 @@ fun BotonOpcionDocente(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    ElevatedButton(
+    Surface(
         onClick = onClick,
-        modifier = modifier.height(95.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.elevatedButtonColors(containerColor = Color.White)
+        modifier = modifier.height(88.dp),
+        shape = RoundedCornerShape(6.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFCFD8D3))
     ) {
         Column(
+            modifier = Modifier.padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(imageVector = icono, contentDescription = null, tint = Color(0xFF1B6717), modifier = Modifier.size(28.dp))
+            Icon(imageVector = icono, contentDescription = null, tint = Color(0xFF134E34), modifier = Modifier.size(26.dp))
             Spacer(modifier = Modifier.height(6.dp))
-            Text(text = titulo, fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+            Text(text = titulo, fontSize = 12.sp, color = Color(0xFF1E2923), fontWeight = FontWeight.SemiBold)
         }
     }
 }

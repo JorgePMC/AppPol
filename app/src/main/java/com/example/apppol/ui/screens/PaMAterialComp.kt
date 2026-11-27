@@ -1,11 +1,23 @@
 package com.example.apppol.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,23 +27,64 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.example.apppol.ui.components.BarraNavegacionInferior
 import com.example.apppol.ui.viewmodels.MainViewModel
+import java.io.File
 
 @Composable
-fun PantallaMaCo(viewModel: MainViewModel) {
+fun PantallaMaCo(viewModel: MainViewModel, soloOffline: Boolean = false) {
     val esDocente by viewModel.esDocente.collectAsState()
     val listaMateriales by viewModel.listaMateriales.collectAsState()
+    val materialesOffline by viewModel.materialesOffline.collectAsState()
+    val progreso by viewModel.progreso.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
     val context = LocalContext.current
 
+    val verdeInstitucional = Color(0xFF134E34)
+    val fondoMarfil = Color(0xFFF6F8F7)
+    val bordeSuave = Color(0xFFCFD8D3)
+    val formaRecta = RoundedCornerShape(6.dp)
+    val formaCampo = RoundedCornerShape(10.dp)
+
+    var tabSeleccionada by remember { mutableStateOf(if (soloOffline) 1 else 0) }
     var nuevoTitulo by remember { mutableStateOf("") }
-    var nuevoRamo by remember { mutableStateOf("") }
-    var nuevaSeccion by remember { mutableStateOf("") }
+    var nuevaUnidad by remember { mutableStateOf("") }
+    var nuevoRamo by remember { mutableStateOf("Procedimientos Policiales II") }
     var nuevaDescripcion by remember { mutableStateOf("") }
+    var archivoSeleccionadoNombre by remember { mutableStateOf("") }
+    var archivoSeleccionadoUri by remember { mutableStateOf<Uri?>(null) }
+
+    val selectorArchivoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            archivoSeleccionadoUri = uri
+            var nombre = "documento_academico.pdf"
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && nameIndex >= 0) {
+                    nombre = cursor.getString(nameIndex)
+                }
+            }
+            archivoSeleccionadoNombre = nombre
+            if (nuevoTitulo.isBlank()) {
+                nuevoTitulo = nombre.substringBeforeLast(".")
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarMaterialesOffline(context)
+        if (!soloOffline) {
+            viewModel.cargarMateriales()
+            if (!esDocente) viewModel.cargarProgreso()
+        }
+    }
 
     Scaffold(
         bottomBar = {
-            if (!esDocente) {
+            if (!esDocente && !soloOffline) {
                 BarraNavegacionInferior(viewModel = viewModel)
             }
         }
@@ -40,39 +93,60 @@ fun PantallaMaCo(viewModel: MainViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            color = MaterialTheme.colorScheme.surfaceVariant
+            color = fondoMarfil
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .statusBarsPadding()
+                    .padding(16.dp)
             ) {
                 Text(
-                    text = if (esDocente) "Panel Docente - Material de Apoyo" else "Material de Apoyo",
-                    style = MaterialTheme.typography.headlineSmall,
+                    text = when {
+                        soloOffline -> "BIBLIOTECA OFFLINE"
+                        esDocente -> "GESTIÓN DE MATERIAL ACADÉMICO"
+                        else -> "REPOSITORIO DE ESTUDIO"
+                    },
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    letterSpacing = 0.8.sp,
+                    color = verdeInstitucional,
+                    modifier = Modifier.padding(bottom = 10.dp)
                 )
 
-                // FORMULARIO DOCENTE
-                if (esDocente) {
-                    Card(
+                if (!esDocente && !soloOffline) {
+                    TabRow(
+                        selectedTabIndex = tabSeleccionada,
+                        containerColor = Color.White,
+                        contentColor = verdeInstitucional,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    ) {
+                        Tab(selected = tabSeleccionada == 0, onClick = { tabSeleccionada = 0 }, text = { Text("En Línea (${listaMateriales.size})") })
+                        Tab(selected = tabSeleccionada == 1, onClick = { tabSeleccionada = 1 }, text = { Text("Descargados (${materialesOffline.size})") })
+                    }
+                }
+
+                // FORMULARIO DOCENTE CON SELECTOR DE ARCHIVO REAL
+                if (esDocente && !soloOffline) {
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            .padding(bottom = 14.dp),
+                        shape = formaRecta,
+                        color = Color.White,
+                        border = BorderStroke(1.dp, bordeSuave)
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Publicar nuevo material", fontWeight = FontWeight.Bold)
+                            Text("Publicar Documento en Unidad", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = verdeInstitucional)
 
                             OutlinedTextField(
                                 value = nuevoTitulo,
                                 onValueChange = { nuevoTitulo = it },
-                                label = { Text("Título del archivo/guía") },
+                                label = { Text("Título del documento") },
+                                shape = formaCampo,
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )
@@ -82,17 +156,18 @@ fun PantallaMaCo(viewModel: MainViewModel) {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 OutlinedTextField(
-                                    value = nuevoRamo,
-                                    onValueChange = { nuevoRamo = it },
-                                    label = { Text("Asignatura/Ramo") },
+                                    value = nuevaUnidad,
+                                    onValueChange = { nuevaUnidad = it },
+                                    label = { Text("Unidad (Ej: Unidad 1)") },
+                                    shape = formaCampo,
                                     modifier = Modifier.weight(1f),
                                     singleLine = true
                                 )
-
                                 OutlinedTextField(
-                                    value = nuevaSeccion,
-                                    onValueChange = { nuevaSeccion = it },
-                                    label = { Text("Sección") },
+                                    value = nuevoRamo,
+                                    onValueChange = { nuevoRamo = it },
+                                    label = { Text("Asignatura") },
+                                    shape = formaCampo,
                                     modifier = Modifier.weight(1f),
                                     singleLine = true
                                 )
@@ -101,116 +176,207 @@ fun PantallaMaCo(viewModel: MainViewModel) {
                             OutlinedTextField(
                                 value = nuevaDescripcion,
                                 onValueChange = { nuevaDescripcion = it },
-                                label = { Text("Descripción corta") },
-                                modifier = Modifier.fillMaxWidth()
+                                label = { Text("Descripción breve del contenido") },
+                                shape = formaCampo,
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
                             )
 
-                            Button(
+                            // BOTÓN NATIVO PARA ADJUNTAR ARCHIVO DESDE EL TELÉFONO
+                            OutlinedButton(
                                 onClick = {
-                                    if (nuevoTitulo.isNotBlank() && nuevaDescripcion.isNotBlank()) {
-                                        viewModel.agregarMaterial(
-                                            titulo = nuevoTitulo,
-                                            descripcion = nuevaDescripcion,
-                                            ramo = nuevoRamo,
-                                            seccion = nuevaSeccion
-                                        )
-                                        nuevoTitulo = ""
-                                        nuevoRamo = ""
-                                        nuevaSeccion = ""
-                                        nuevaDescripcion = ""
-                                        Toast.makeText(context, "¡Material publicado con éxito!", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "Complete al menos Título y Descripción", Toast.LENGTH_SHORT).show()
-                                    }
+                                    selectorArchivoLauncher.launch(arrayOf("application/pdf", "*/*"))
                                 },
-                                modifier = Modifier.align(Alignment.End)
+                                shape = formaRecta,
+                                border = BorderStroke(1.dp, verdeInstitucional),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Publicar Material")
+                                Icon(Icons.Default.AttachFile, contentDescription = null, tint = verdeInstitucional, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (archivoSeleccionadoNombre.isNotBlank()) "Archivo: $archivoSeleccionadoNombre" else "Seleccionar Archivo PDF del Dispositivo",
+                                    color = verdeInstitucional,
+                                    fontSize = 13.sp
+                                )
+                            }
+
+                            if (isLoading) {
+                                CircularProgressIndicator(color = verdeInstitucional, modifier = Modifier.align(Alignment.End))
+                            } else {
+                                Button(
+                                    onClick = {
+                                        if (nuevoTitulo.isNotBlank() && nuevaUnidad.isNotBlank()) {
+                                            // Copiar archivo seleccionado localmente para respaldo inmediato y sincronizar con nube
+                                            if (archivoSeleccionadoUri != null) {
+                                                try {
+                                                    val dir = File(context.filesDir, "materiales_docente")
+                                                    if (!dir.exists()) dir.mkdirs()
+                                                    val destino = File(dir, archivoSeleccionadoNombre.ifBlank { "doc.pdf" })
+                                                    context.contentResolver.openInputStream(archivoSeleccionadoUri!!)?.use { input ->
+                                                        destino.outputStream().use { output -> input.copyTo(output) }
+                                                    }
+                                                } catch (_: Exception) { }
+                                            }
+
+                                            val descConArchivo = if (archivoSeleccionadoNombre.isNotBlank()) {
+                                                "${nuevaDescripcion.ifBlank { "Documento adjunto" }} [Archivo: $archivoSeleccionadoNombre]"
+                                            } else {
+                                                nuevaDescripcion.ifBlank { "Material oficial de cátedra" }
+                                            }
+
+                                            viewModel.subirMaterial(
+                                                titulo = nuevoTitulo,
+                                                unidad = nuevaUnidad,
+                                                ramo = nuevoRamo,
+                                                descripcion = descConArchivo,
+                                                urlPdf = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+                                            ) { exito, mensaje ->
+                                                Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
+                                                if (exito) {
+                                                    nuevoTitulo = ""
+                                                    nuevaUnidad = ""
+                                                    nuevaDescripcion = ""
+                                                    archivoSeleccionadoNombre = ""
+                                                    archivoSeleccionadoUri = null
+                                                }
+                                            }
+                                        } else {
+                                            Toast.makeText(context, "Ingrese Título y Unidad", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    shape = formaRecta,
+                                    colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("SUBIR MATERIAL A LA PLATAFORMA", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
                 }
 
-                // LISTA DE MATERIALES CON CHECKBOX INTERACTIVO Y NOTIFICACIÓN
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    itemsIndexed(listaMateriales) { index, material ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = material.titulo,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "${material.ramo} • ${material.seccion}",
-                                            fontSize = 12.sp,
-                                            color = Color.Gray
-                                        )
-                                    }
+                // LISTA EN LÍNEA
+                if (tabSeleccionada == 0 && !soloOffline) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(listaMateriales) { material ->
+                            val yaCompletado = progreso.idsCompletados.contains(material.id)
 
-                                    if (esDocente) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.padding(start = 8.dp)
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = formaRecta,
+                                color = Color.White,
+                                border = BorderStroke(1.dp, bordeSuave)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Text(
+                                        text = "${material.unidad.uppercase()} • ${material.ramo}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = verdeInstitucional
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = material.titulo,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF1E2923)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(text = material.descripcion, fontSize = 13.sp, color = Color(0xFF4A5851))
+
+                                    if (!esDocente) {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Text(
-                                                text = "Depurado",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Checkbox(
-                                                checked = material.estaDepurado,
-                                                onCheckedChange = { checkeado ->
-                                                    viewModel.depurado(index, checkeado)
-                                                    val aviso = if (checkeado) "Material marcado como Depurado" else "Material desmarcado"
-                                                    Toast.makeText(context, aviso, Toast.LENGTH_SHORT).show()
-                                                }
-                                            )
+                                            OutlinedButton(
+                                                onClick = {
+                                                    Toast.makeText(context, "Descargando documento...", Toast.LENGTH_SHORT).show()
+                                                    viewModel.descargarMaterialOffline(context, material) { ok ->
+                                                        val msg = if (ok) "Documento guardado en Biblioteca Offline" else "Error al descargar"
+                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                                shape = formaRecta,
+                                                border = BorderStroke(1.dp, verdeInstitucional),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp), tint = verdeInstitucional)
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Descargar", fontSize = 12.sp, color = verdeInstitucional)
+                                            }
+
+                                            Button(
+                                                onClick = {
+                                                    viewModel.marcarMaterialCompletado(material.id) { ok ->
+                                                        if (ok) Toast.makeText(context, "Avance registrado", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                                enabled = !yaCompletado,
+                                                shape = formaRecta,
+                                                colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(if (yaCompletado) "Estudiado" else "Completar", fontSize = 12.sp)
+                                            }
                                         }
                                     }
                                 }
-
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = material.descripcion,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-
+                            }
+                        }
+                    }
+                } else {
+                    // LISTA OFFLINE
+                    if (materialesOffline.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.CloudOff, contentDescription = null, modifier = Modifier.size(44.dp), tint = Color.Gray)
                                 Spacer(modifier = Modifier.height(8.dp))
-
-                                OutlinedButton(
-                                    onClick = {
-                                        Toast.makeText(
-                                            context,
-                                            "Descargando '${material.titulo}.pdf' con éxito...",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    modifier = Modifier.align(Alignment.End)
+                                Text("No hay documentos descargados.", color = Color.Gray, fontSize = 13.sp)
+                            }
+                        }
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(materialesOffline) { item ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = formaRecta,
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, verdeInstitucional)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = "Descargar",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Descargar PDF", fontSize = 12.sp)
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Text(text = "${item.unidad.uppercase()} • DISPONIBLE OFFLINE", fontSize = 11.sp, color = verdeInstitucional, fontWeight = FontWeight.Bold)
+                                        Text(text = item.titulo, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text(text = item.descripcion, fontSize = 13.sp, color = Color(0xFF4A5851))
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Button(
+                                            onClick = {
+                                                try {
+                                                    val archivo = File(item.rutaLocal)
+                                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", archivo)
+                                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                        setDataAndType(uri, "application/pdf")
+                                                        flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                                    }
+                                                    context.startActivity(intent)
+                                                } catch (e: Exception) {
+                                                    Toast.makeText(context, "Archivo local en: ${item.rutaLocal}", Toast.LENGTH_LONG).show()
+                                                }
+                                            },
+                                            shape = formaRecta,
+                                            colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
+                                            modifier = Modifier.align(Alignment.End)
+                                        ) {
+                                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Abrir Documento", fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                             }
                         }

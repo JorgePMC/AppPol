@@ -30,6 +30,10 @@ fun PantallaConsultas(viewModel: MainViewModel) {
     var asignaturaText by remember { mutableStateOf("") }
     var mensajeText by remember { mutableStateOf("") }
 
+    LaunchedEffect(Unit) {
+        viewModel.cargarMensajes()
+    }
+
     Scaffold(
         bottomBar = {
             if (!esDocente) {
@@ -41,8 +45,8 @@ fun PantallaConsultas(viewModel: MainViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .statusBarsPadding()
         ) {
-            // Header
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -51,7 +55,7 @@ fun PantallaConsultas(viewModel: MainViewModel) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (esDocente) "Panel Docente - Gestión de Consultas" else "Atención de Consultas",
+                    text = if (esDocente) "Panel Docente - Mensajes" else "Mensajería con Docente",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -63,9 +67,8 @@ fun PantallaConsultas(viewModel: MainViewModel) {
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
-                // FORMULARIO PARA ALUMNOS
                 if (!esDocente) {
-                    Text("Realizar nueva consulta:", fontWeight = FontWeight.Bold)
+                    Text("Enviar mensaje al docente:", fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(6.dp))
 
                     OutlinedTextField(
@@ -84,7 +87,7 @@ fun PantallaConsultas(viewModel: MainViewModel) {
                         label = { Text("Escriba su mensaje...") },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(100.dp)
+                            .height(90.dp)
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -92,35 +95,38 @@ fun PantallaConsultas(viewModel: MainViewModel) {
                     Button(
                         onClick = {
                             if (asignaturaText.isNotBlank() && mensajeText.isNotBlank()) {
-                                viewModel.agregarConsulta(asignaturaText, mensajeText)
-                                asignaturaText = ""
-                                mensajeText = ""
-                                Toast.makeText(context, "Consulta enviada al docente", Toast.LENGTH_SHORT).show()
+                                viewModel.enviarMensaje(asignaturaText, mensajeText) { ok ->
+                                    if (ok) {
+                                        asignaturaText = ""
+                                        mensajeText = ""
+                                        Toast.makeText(context, "Mensaje enviado al servidor", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Error al enviar mensaje", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                             } else {
                                 Toast.makeText(context, "Complete todos los campos", Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Enviar Consulta")
+                        Text("Enviar Mensaje")
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Divider()
                     Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
 
                 Text(
-                    text = if (esDocente) "Consultas recibidas de alumnos:" else "Mis consultas:",
+                    text = if (esDocente) "Mensajes recibidos:" else "Historial de mensajes:",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(listaConsultas) { consulta ->
                         var respuestaInput by remember { mutableStateOf("") }
 
@@ -132,24 +138,23 @@ fun PantallaConsultas(viewModel: MainViewModel) {
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
-                                    text = if (consulta.respondido) "RESPONDIDO" else "PENDIENTE DE RESPUESTA",
+                                    text = if (consulta.respondido) "RESPONDIDO" else "PENDIENTE",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = if (consulta.respondido) Color(0xFF2E7D32) else Color(0xFF856404)
                                 )
-                                Text(text = "Alumno: ${consulta.alumno}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(text = "De: ${consulta.remitente_nombre}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Text(text = "Asignatura: ${consulta.asignatura}", fontSize = 13.sp)
                                 Text(text = "\"${consulta.pregunta}\"", fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
 
                                 if (consulta.respondido) {
                                     Text(
-                                        text = "Respuesta: ${consulta.respuesta}",
+                                        text = "Respuesta Docente: ${consulta.respuesta}",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = Color(0xFF1B5E20)
                                     )
                                 } else if (esDocente) {
-                                    // EL DOCENTE PUEDE RESPONDER AQUÍ
                                     Spacer(modifier = Modifier.height(8.dp))
                                     OutlinedTextField(
                                         value = respuestaInput,
@@ -161,8 +166,9 @@ fun PantallaConsultas(viewModel: MainViewModel) {
                                     Button(
                                         onClick = {
                                             if (respuestaInput.isNotBlank()) {
-                                                viewModel.responderConsulta(consulta.id, respuestaInput)
-                                                Toast.makeText(context, "Respuesta enviada", Toast.LENGTH_SHORT).show()
+                                                viewModel.responderMensaje(consulta.id, respuestaInput) { ok ->
+                                                    if (ok) Toast.makeText(context, "Respuesta guardada en BD", Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                         },
                                         modifier = Modifier.align(Alignment.End)

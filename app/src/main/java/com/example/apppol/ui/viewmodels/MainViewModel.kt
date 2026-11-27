@@ -3,27 +3,13 @@ package com.example.apppol.ui.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.apppol.data.UserDbHelper
-import com.example.apppol.ui.model.InfoMaterialComplementario
+import com.example.apppol.data.*
+import com.example.apppol.network.RetrofitClient
 import com.example.apppol.ui.navegation.ScreenIn
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class MainViewModel : ViewModel() {
-
-    data class InfoConsulta(
-        val id: Int,
-        val alumno: String,
-        val asignatura: String,
-        val pregunta: String,
-        var respuesta: String = "",
-        var respondido: Boolean = false
-    )
 
     private val PnavigationEvents = MutableSharedFlow<NavigationEvent>()
     val navigationEvents: SharedFlow<NavigationEvent> = PnavigationEvents.asSharedFlow()
@@ -34,102 +20,337 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    private val Ptoken = MutableStateFlow<String?>(null)
+    val token: StateFlow<String?> = Ptoken.asStateFlow()
+
     private val PesDocente = MutableStateFlow(false)
     val esDocente: StateFlow<Boolean> = PesDocente.asStateFlow()
 
     private val PloginExitoso = MutableStateFlow(false)
     val loginExitoso: StateFlow<Boolean> = PloginExitoso.asStateFlow()
 
-    private val PnombreUsuario = MutableStateFlow("Cabo Perez")
+    private val PnombreUsuario = MutableStateFlow("")
     val nombreUsuario: StateFlow<String> = PnombreUsuario.asStateFlow()
 
-    fun iniciarSesion(context: Context, nombre: String, correo: String, clave: String) {
-        val correoLimpio = correo.trim().lowercase()
-        val claveLimpia = clave.trim()
+    private val PcorreoUsuario = MutableStateFlow("")
+    val correoUsuario: StateFlow<String> = PcorreoUsuario.asStateFlow()
 
-        // 1. NUEVO CORREO OFICIAL DEL DOCENTE
-        if (correoLimpio == "pe.re@docentecarabineros.cl" && claveLimpia == "profe123") {
-            PesDocente.value = true
-            PloginExitoso.value = true
-            PnombreUsuario.value = "Capitán Pedro Reyes"
-            return
+    private val PisLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = PisLoading.asStateFlow()
+
+    private val PmensajeError = MutableStateFlow<String?>(null)
+    val mensajeError: StateFlow<String?> = PmensajeError.asStateFlow()
+
+    private val PlistaMateriales = MutableStateFlow<List<MaterialDto>>(emptyList())
+    val listaMateriales: StateFlow<List<MaterialDto>> = PlistaMateriales.asStateFlow()
+
+    private val PmaterialesOffline = MutableStateFlow<List<MaterialOffline>>(emptyList())
+    val materialesOffline: StateFlow<List<MaterialOffline>> = PmaterialesOffline.asStateFlow()
+
+    private val PlistaConsultas = MutableStateFlow<List<MensajeDto>>(emptyList())
+    val listaConsultas: StateFlow<List<MensajeDto>> = PlistaConsultas.asStateFlow()
+
+    private val Pprogreso = MutableStateFlow(ProgresoResponse(0, 0, 0f, emptyList()))
+    val progreso: StateFlow<ProgresoResponse> = Pprogreso.asStateFlow()
+
+    private val PramosEvaluados = MutableStateFlow(hashMapOf("" to ""))
+    val ramosEvaluados = PramosEvaluados.asStateFlow()
+
+    private val PramosInscritos = MutableStateFlow(
+        setOf(
+            "Procedimientos Policiales II",
+            "Derechos Humanos y Uso de la Fuerza",
+            "Derecho Penal y Procesal"
+        )
+    )
+    val ramosInscritos: StateFlow<Set<String>> = PramosInscritos.asStateFlow()
+
+    private val PcomunicadoTitulo = MutableStateFlow("COMUNICADO INSTITUCIONAL")
+    val comunicadoTitulo: StateFlow<String> = PcomunicadoTitulo.asStateFlow()
+
+    private val PcomunicadoCuerpo = MutableStateFlow(
+        "Se recuerda a todos los funcionarios completar los módulos de Procedimientos Policiales II y rendir sus evaluaciones en línea."
+    )
+    val comunicadoCuerpo: StateFlow<String> = PcomunicadoCuerpo.asStateFlow()
+
+    private val PcomunicadoAutor = MutableStateFlow("Dirección Académica")
+    val comunicadoAutor: StateFlow<String> = PcomunicadoAutor.asStateFlow()
+
+    fun registrarUsuario(
+        nombre: String,
+        correo: String,
+        clave: String,
+        rol: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            PisLoading.value = true
+            try {
+                val request = RegistroRequest(
+                    nombreCompleto = nombre.trim(),
+                    correo = correo.trim().lowercase(),
+                    password = clave.trim(),
+                    rol = rol
+                )
+                val response = RetrofitClient.apiService.registrar(request)
+                if (response.isSuccessful) {
+                    onExito()
+                } else {
+                    onError("Error al registrar (${response.code()}): verifica si el correo ya existe.")
+                }
+            } catch (e: Exception) {
+                onError("Sin conexión con el servidor: ${e.localizedMessage}")
+            } finally {
+                PisLoading.value = false
+            }
         }
+    }
 
-        // 2. Verificación en SQLite para Alumnos
-        val dbHelper = UserDbHelper(context)
-        if (dbHelper.validarLogin(correoLimpio, claveLimpia)) {
-            PesDocente.value = false
-            PloginExitoso.value = true
-            PnombreUsuario.value = if (nombre.isNotBlank()) nombre.trim() else "Cabo Perez"
-        } else {
-            PesDocente.value = false
-            PloginExitoso.value = false
+    fun iniciarSesion(correo: String, clave: String, onError: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            PisLoading.value = true
+            PmensajeError.value = null
+            try {
+                val request = LoginRequest(
+                    correo = correo.trim().lowercase(),
+                    password = clave.trim()
+                )
+                val response = RetrofitClient.apiService.login(request)
+                if (response.isSuccessful && response.body() != null) {
+                    val data = response.body()!!
+                    Ptoken.value = "Bearer ${data.token}"
+                    PnombreUsuario.value = data.nombreCompleto
+                    PcorreoUsuario.value = data.correo
+                    PesDocente.value = (data.rol == "DOCENTE")
+                    PloginExitoso.value = true
+
+                    cargarMateriales()
+                    cargarMensajes()
+                    if (data.rol != "DOCENTE") {
+                        cargarProgreso()
+                    }
+                } else {
+                    PloginExitoso.value = false
+                    onError("Correo o contraseña incorrectos")
+                }
+            } catch (e: Exception) {
+                PloginExitoso.value = false
+                onError("Error de red: ${e.localizedMessage}")
+            } finally {
+                PisLoading.value = false
+            }
         }
     }
 
     fun cerrarSesion() {
+        Ptoken.value = null
         PloginExitoso.value = false
         PesDocente.value = false
-        PnombreUsuario.value = "Cabo Perez"
+        PnombreUsuario.value = ""
+        PcorreoUsuario.value = ""
+        PlistaMateriales.value = emptyList()
+        PlistaConsultas.value = emptyList()
+        PramosEvaluados.value = hashMapOf("" to "")
     }
 
-    private val PlistaMateriales = MutableStateFlow(
-        listOf(
-            InfoMaterialComplementario("El arte de la guerra", "Libro para entender comportamientos en situaciones tácticas.", "Estrategia Policial", "Sección 001D"),
-            InfoMaterialComplementario("Defensa personal para principiantes", "Guía teórica de procedimientos de contención.", "Procedimientos Policiales II", "Sección 002D"),
-            InfoMaterialComplementario("Manual de apoyo psicológico", "Herramientas para situaciones de alto estrés.", "Derechos Humanos", "Sección 001D")
-        )
-    )
-    val listaMateriales: StateFlow<List<InfoMaterialComplementario>> = PlistaMateriales.asStateFlow()
-
-    fun agregarMaterial(titulo: String, descripcion: String, ramo: String, seccion: String) {
-        if (titulo.isNotBlank() && descripcion.isNotBlank()) {
-            val listaActual = PlistaMateriales.value.toMutableList()
-            listaActual.add(
-                0,
-                InfoMaterialComplementario(
-                    titulo = titulo,
-                    descripcion = descripcion,
-                    ramo = if (ramo.isNotBlank()) ramo else "General",
-                    seccion = if (seccion.isNotBlank()) seccion else "Sección 001D"
-                )
-            )
-            PlistaMateriales.value = listaActual
+    fun cargarMateriales() {
+        val auth = Ptoken.value ?: return
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.getMateriales(auth)
+                if (response.isSuccessful && response.body() != null) {
+                    PlistaMateriales.value = response.body()!!
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
-    fun depurado(index: Int, depurado: Boolean) {
-        val listaActualizada = PlistaMateriales.value.toMutableList()
-        val material = listaActualizada[index]
-        listaActualizada[index] = material.copy(estaDepurado = depurado)
-        PlistaMateriales.value = listaActualizada
+    fun subirMaterial(
+        titulo: String,
+        unidad: String,
+        ramo: String,
+        descripcion: String,
+        urlPdf: String,
+        onResultado: (Boolean, String) -> Unit
+    ) {
+        val auth = Ptoken.value ?: return
+        viewModelScope.launch {
+            PisLoading.value = true
+            try {
+                val urlFinal = if (urlPdf.isBlank() || !urlPdf.trim().startsWith("http")) {
+                    "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+                } else {
+                    urlPdf.trim()
+                }
+                val request = CrearMaterialRequest(
+                    titulo = titulo.trim(),
+                    unidad = unidad.ifBlank { "Unidad 1" },
+                    ramo = ramo.ifBlank { "Procedimientos Policiales II" },
+                    descripcion = descripcion.ifBlank { "Material oficial de estudio" },
+                    url_pdf = urlFinal
+                )
+                val response = RetrofitClient.apiService.crearMaterial(auth, request)
+                if (response.isSuccessful) {
+                    cargarMateriales()
+                    onResultado(true, "Material cargado a la unidad con éxito")
+                } else {
+                    val detalle = response.errorBody()?.string()?.take(120) ?: ""
+                    onResultado(false, "Error (${response.code()}): $detalle")
+                }
+            } catch (e: Exception) {
+                onResultado(false, "Error de conexión: ${e.localizedMessage}")
+            } finally {
+                PisLoading.value = false
+            }
+        }
     }
 
-    private val PlistaConsultas = MutableStateFlow(
-        listOf(
-            InfoConsulta(1, "Cabo 2do. J. Pérez", "Admin y Gestión en Seg. Pública", "¿Cuándo se entrega la bitácora de la Unidad 2?", "Estimado, la entrega vence este viernes a las 23:59 hrs.", true),
-            InfoConsulta(2, "Cabo 1ro. M. González", "Procedimientos Policiales II", "Tengo una duda con respecto al protocolo de detención en la pregunta 3 del caso práctico.", "", false),
-            InfoConsulta(3, "Carabinero F. Tapia", "Derecho Penal y Procesal Policial", "¿Cuáles son los plazos máximos para remitir el parte a fiscalía en procedimiento flagrante?", "", false),
-            InfoConsulta(4, "Cabo 2do. C. Silva", "Derechos Humanos Aplicados", "Profesor, ¿el informe sobre uso progresivo de la fuerza requiere formato institucional o libre?", "Debe ser redactado en el formato oficial de minuta institucional.", true),
-            InfoConsulta(5, "Carabinero A. Muñoz", "Procedimientos Policiales II", "Estimado Capitán, ¿se realizará control práctico presencial la próxima semana?", "", false)
+    fun descargarMaterialOffline(context: Context, material: MaterialDto, onResultado: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val db = OfflineDbHelper(context)
+            val exito = db.descargarYGuardar(context, material)
+            if (exito) {
+                PmaterialesOffline.value = db.obtenerDescargados()
+            }
+            onResultado(exito)
+        }
+    }
+
+    fun cargarMaterialesOffline(context: Context) {
+        val db = OfflineDbHelper(context)
+        PmaterialesOffline.value = db.obtenerDescargados()
+    }
+
+    fun cargarMensajes() {
+        val auth = Ptoken.value ?: return
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.getMensajes(auth)
+                if (response.isSuccessful && response.body() != null) {
+                    val lista = response.body()!!
+                    PlistaConsultas.value = lista
+                    val ultimoAviso = lista.lastOrNull { it.asignatura.startsWith("AVISO:") }
+                    if (ultimoAviso != null) {
+                        PcomunicadoTitulo.value = ultimoAviso.asignatura.removePrefix("AVISO:").trim()
+                        PcomunicadoCuerpo.value = ultimoAviso.pregunta
+                        PcomunicadoAutor.value = ultimoAviso.remitente_nombre
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun enviarMensaje(asignatura: String, pregunta: String, onResultado: (Boolean) -> Unit) {
+        val auth = Ptoken.value ?: return
+        viewModelScope.launch {
+            try {
+                val req = CrearMensajeRequest(
+                    remitente_nombre = PnombreUsuario.value,
+                    rol_remitente = if (PesDocente.value) "DOCENTE" else "ESTUDIANTE",
+                    asignatura = asignatura,
+                    pregunta = pregunta.trim()
+                )
+                val response = RetrofitClient.apiService.enviarMensaje(auth, req)
+                if (response.isSuccessful) {
+                    cargarMensajes()
+                    onResultado(true)
+                } else {
+                    onResultado(false)
+                }
+            } catch (e: Exception) {
+                onResultado(false)
+            }
+        }
+    }
+
+    fun responderMensaje(id: Int, respuesta: String, onResultado: (Boolean) -> Unit) {
+        val auth = Ptoken.value ?: return
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.responderMensaje(
+                    token = auth,
+                    id = id,
+                    request = ResponderMensajeRequest(respuesta.trim())
+                )
+                if (response.isSuccessful) {
+                    cargarMensajes()
+                    onResultado(true)
+                } else {
+                    onResultado(false)
+                }
+            } catch (e: Exception) {
+                onResultado(false)
+            }
+        }
+    }
+
+    fun publicarComunicadoInstitucional(titulo: String, cuerpo: String, onResultado: (Boolean) -> Unit) {
+        val tituloFinal = titulo.ifBlank { "COMUNICADO INSTITUCIONAL" }.uppercase()
+        PcomunicadoTitulo.value = tituloFinal
+        PcomunicadoCuerpo.value = cuerpo.trim()
+        PcomunicadoAutor.value = PnombreUsuario.value.ifBlank { "Docente Titular" }
+
+        enviarMensaje(
+            asignatura = "AVISO: $tituloFinal",
+            pregunta = cuerpo.trim(),
+            onResultado = onResultado
         )
-    )
-    val listaConsultas: StateFlow<List<InfoConsulta>> = PlistaConsultas.asStateFlow()
-
-    fun agregarConsulta(asignatura: String, pregunta: String) {
-        val listaActual = PlistaConsultas.value.toMutableList()
-        val nuevaConsulta = InfoConsulta(listaActual.size + 1, PnombreUsuario.value, asignatura, pregunta, "", false)
-        listaActual.add(0, nuevaConsulta)
-        PlistaConsultas.value = listaActual
     }
 
-    fun responderConsulta(id: Int, respuesta: String) {
-        val listaActual = PlistaConsultas.value.toMutableList()
-        val index = listaActual.indexOfFirst { it.id == id }
-        if (index != -1 && respuesta.isNotBlank()) {
-            val consulta = listaActual[index]
-            listaActual[index] = consulta.copy(respuesta = respuesta, respondido = true)
-            PlistaConsultas.value = listaActual
+    fun inscribirRamo(nombreRamo: String) {
+        PramosInscritos.value = PramosInscritos.value + nombreRamo
+    }
+
+    fun registrarEvaluacionCompletada(ramo: String, nota: String, porcentajeObtenido: Float) {
+        val actualizado = HashMap(PramosEvaluados.value)
+        actualizado.remove("")
+        actualizado[ramo] = nota
+        PramosEvaluados.value = actualizado
+
+        val matRamo = PlistaMateriales.value.firstOrNull {
+            it.ramo.equals(ramo, ignoreCase = true) && !Pprogreso.value.idsCompletados.contains(it.id)
+        }
+        if (matRamo != null) {
+            marcarMaterialCompletado(matRamo.id)
+        }
+    }
+
+    fun cargarProgreso() {
+        val auth = Ptoken.value ?: return
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.getProgreso(auth)
+                if (response.isSuccessful && response.body() != null) {
+                    Pprogreso.value = response.body()!!
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun marcarMaterialCompletado(materialId: Int, onResultado: (Boolean) -> Unit = {}) {
+        val auth = Ptoken.value ?: return
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.marcarProgreso(
+                    token = auth,
+                    request = MarcarProgresoRequest(materialId)
+                )
+                if (response.isSuccessful) {
+                    cargarProgreso()
+                    onResultado(true)
+                } else {
+                    onResultado(false)
+                }
+            } catch (e: Exception) {
+                onResultado(false)
+            }
         }
     }
 }

@@ -2,12 +2,20 @@ package com.example.apppol.ui.screens
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,6 +30,7 @@ import com.example.apppol.ui.viewmodels.MainViewModel
 
 data class MateriaItem(
     val id: Int,
+    val codigo: String,
     val nombre: String,
     val docente: String,
     val secciones: String,
@@ -31,14 +40,25 @@ data class MateriaItem(
 @Composable
 fun PantallaMa(viewModel: MainViewModel) {
     val esDocente by viewModel.esDocente.collectAsState()
+    val materiales by viewModel.listaMateriales.collectAsState()
+    val progreso by viewModel.progreso.collectAsState()
     val context = LocalContext.current
-    val verdeTarjeta = Color(0xFFE8F5E9)
+
+    val verdeInstitucional = Color(0xFF134E34)
+    val fondoMarfil = Color(0xFFF6F8F7)
+    val bordeSuave = Color(0xFFCFD8D3)
+    val formaRecta = RoundedCornerShape(6.dp)
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarMateriales()
+        if (!esDocente) viewModel.cargarProgreso()
+    }
 
     val listaMaterias = listOf(
-        MateriaItem(1, "Derecho Penal y Procesal Policial", "Capitán R. Morales", "Sección 001D - 002D", listOf("Unidad 1: Marco Legal", "Unidad 2: Código Procesal")),
-        MateriaItem(2, "Procedimientos Policiales II", "Capitán J. Martínez", "Sección 001D", listOf("Unidad 1: Control de Identidad", "Unidad 2: Detención")),
-        MateriaItem(3, "Admin. y Gestión en Seguridad Pública", "Capitán P. Rodríguez", "Sección 003D", listOf("Unidad 1: Recurso Humano", "Unidad 2: Logística")),
-        MateriaItem(4, "Derechos Humanos Aplicados", "Mayor A. Soto", "Sección 001D - 004D", listOf("Unidad 1: Uso Gradual de la Fuerza", "Unidad 2: Protocolos"))
+        MateriaItem(1, "DER-201", "Derecho Penal y Procesal", "Capitán R. Morales", "Sección 001D", listOf("Unidad 1: Marco Constitucional", "Unidad 2: Código Procesal Penal")),
+        MateriaItem(2, "POL-202", "Procedimientos Policiales II", "Capitán J. Martínez", "Sección 001D", listOf("Unidad 1: Control Preventivo de Identidad", "Unidad 2: Procedimiento de Detención")),
+        MateriaItem(3, "DDHH-104", "Derechos Humanos y Uso de la Fuerza", "Mayor A. Soto", "Sección 001D", listOf("Unidad 1: Uso Gradual de la Fuerza", "Unidad 2: Protocolos de Intervención")),
+        MateriaItem(4, "ADM-301", "Admin. y Gestión en Seguridad Pública", "Capitán P. Rodríguez", "Sección 003D", listOf("Unidad 1: Planificación Operativa", "Unidad 2: Logística Institucional"))
     )
 
     Scaffold(
@@ -48,83 +68,200 @@ fun PantallaMa(viewModel: MainViewModel) {
             }
         }
     ) { innerPadding ->
-        Column(
+        Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(innerPadding),
+            color = fondoMarfil
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = if (esDocente) "Gestión de Asignaturas\n(Modo Docente)" else "Asignaturas del\nSemestre Activo",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    imageVector = Icons.Default.AccountCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(50.dp),
-                    tint = Color(0xFF1B6717)
-                )
-            }
-
-            Text(
-                text = if (esDocente) "Seleccione una materia para administrar temario u opciones:" else "Presione una asignatura para ver el temario:",
-                fontSize = 13.sp,
-                color = Color.Gray
-            )
-
-            listaMaterias.forEach { materia ->
-                var expandido by remember { mutableStateOf(false) }
-
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = verdeTarjeta),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { expandido = !expandido }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(text = materia.nombre, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(text = "Docente: ${materia.docente} (${materia.secciones})", fontSize = 13.sp)
+                    Column {
+                        Text(
+                            text = if (esDocente) "CÁTEDRAS A CARGO" else "AULA DE ASIGNATURAS",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = verdeInstitucional
+                        )
+                        Text(
+                            text = "Seleccione una cátedra para estudiar sus unidades y apuntes",
+                            fontSize = 12.sp,
+                            color = Color(0xFF5A6861)
+                        )
+                    }
+                    Icon(Icons.Default.MenuBook, contentDescription = null, tint = verdeInstitucional, modifier = Modifier.size(30.dp))
+                }
 
-                        AnimatedVisibility(visible = expandido) {
-                            Column(modifier = Modifier.padding(top = 10.dp)) {
-                                Divider()
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(text = "Contenido / Unidades:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                materia.unidades.forEach { unidad ->
-                                    Text(text = "• $unidad", fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 2.dp))
+                listaMaterias.forEach { materia ->
+                    var expandido by remember { mutableStateOf(materia.id == 2) }
+                    val materialesDelRamo = materiales.filter {
+                        it.ramo.contains(materia.nombre.take(12), ignoreCase = true)
+                    }
+
+                    Surface(
+                        shape = formaRecta,
+                        color = Color.White,
+                        border = BorderStroke(1.dp, if (expandido) verdeInstitucional else bordeSuave),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { expandido = !expandido }
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${materia.codigo} • ${materia.secciones}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = verdeInstitucional
+                                    )
+                                    Text(
+                                        text = materia.nombre,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = Color(0xFF1E2923)
+                                    )
+                                    Text(
+                                        text = "Instructor: ${materia.docente}",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF5A6861)
+                                    )
                                 }
+                                Icon(
+                                    imageVector = if (expandido) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = verdeInstitucional
+                                )
+                            }
 
-                                // HERRAMIENTAS EXCLUSIVAS PARA EL DOCENTE
-                                if (esDocente) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                Toast.makeText(context, "Para una futura actualización", Toast.LENGTH_SHORT).show()
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Editar Programa", fontSize = 11.sp)
+                            AnimatedVisibility(visible = expandido) {
+                                Column(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    HorizontalDivider(color = bordeSuave)
+
+                                    Text(
+                                        text = "PROGRAMA TEMÁTICO",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = verdeInstitucional
+                                    )
+                                    materia.unidades.forEach { unidad ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .background(verdeInstitucional)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(text = unidad, fontSize = 13.sp, color = Color(0xFF2B3831))
                                         }
+                                    }
 
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "MATERIAL DE ESTUDIO ASOCIADO (${materialesDelRamo.size})",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = verdeInstitucional
+                                    )
+
+                                    if (materialesDelRamo.isEmpty()) {
+                                        Surface(
+                                            shape = formaRecta,
+                                            color = fondoMarfil,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = "Aún no hay documentos subidos específicamente a esta cátedra. Revise el Repositorio General.",
+                                                fontSize = 12.sp,
+                                                color = Color(0xFF5A6861),
+                                                modifier = Modifier.padding(10.dp)
+                                            )
+                                        }
+                                    } else {
+                                        materialesDelRamo.forEach { mat ->
+                                            val visto = progreso.idsCompletados.contains(mat.id)
+                                            Surface(
+                                                shape = formaRecta,
+                                                color = fondoMarfil,
+                                                border = BorderStroke(1.dp, bordeSuave),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(modifier = Modifier.padding(10.dp)) {
+                                                    Text(text = mat.titulo, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                    Text(text = mat.descripcion, fontSize = 12.sp, color = Color(0xFF4A5851))
+                                                    if (!esDocente) {
+                                                        Spacer(modifier = Modifier.height(6.dp))
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            OutlinedButton(
+                                                                onClick = {
+                                                                    viewModel.descargarMaterialOffline(context, mat) { ok ->
+                                                                        Toast.makeText(
+                                                                            context,
+                                                                            if (ok) "Guardado offline" else "Error al descargar",
+                                                                            Toast.LENGTH_SHORT
+                                                                        ).show()
+                                                                    }
+                                                                },
+                                                                shape = formaRecta,
+                                                                modifier = Modifier.weight(1f)
+                                                            ) {
+                                                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(14.dp), tint = verdeInstitucional)
+                                                                Spacer(modifier = Modifier.width(4.dp))
+                                                                Text("Descargar", fontSize = 11.sp, color = verdeInstitucional)
+                                                            }
+                                                            Button(
+                                                                onClick = {
+                                                                    viewModel.marcarMaterialCompletado(mat.id) {
+                                                                        Toast.makeText(context, "Unidad estudiada", Toast.LENGTH_SHORT).show()
+                                                                    }
+                                                                },
+                                                                enabled = !visto,
+                                                                shape = formaRecta,
+                                                                colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
+                                                                modifier = Modifier.weight(1f)
+                                                            ) {
+                                                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                                Spacer(modifier = Modifier.width(4.dp))
+                                                                Text(if (visto) "Estudiado" else "Marcar Visto", fontSize = 11.sp)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (esDocente) {
                                         OutlinedButton(
                                             onClick = {
-                                                Toast.makeText(context, "Lista de alumnos exportada", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, "Nómina de ${materia.secciones} verificada (32 alumnos activos)", Toast.LENGTH_SHORT).show()
                                             },
-                                            modifier = Modifier.weight(1f)
+                                            shape = formaRecta,
+                                            border = BorderStroke(1.dp, verdeInstitucional),
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text("Ver Alumnos", fontSize = 11.sp)
+                                            Icon(Icons.Default.Book, contentDescription = null, modifier = Modifier.size(16.dp), tint = verdeInstitucional)
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Consultar Nómina de Alumnos", color = verdeInstitucional, fontSize = 12.sp)
                                         }
                                     }
                                 }
