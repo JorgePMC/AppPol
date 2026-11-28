@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import com.example.apppol.R
 import com.example.apppol.ui.viewmodels.MainViewModel
 
@@ -143,12 +144,6 @@ fun PantallaDocente(
                     modifier = Modifier.weight(1f),
                     onClick = onNavegarAsignaturas
                 )
-                BotonOpcionDocente(
-                    titulo = "Foro de\nEstudiantes",
-                    icono = Icons.Default.QuestionAnswer,
-                    modifier = Modifier.weight(1f),
-                    onClick = onNavegarConsultas
-                )
             }
 
             // REDACTOR DE COMUNICADO INSTITUCIONAL EN VIVO
@@ -234,19 +229,33 @@ fun BotonOpcionDocente(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(88.dp),
+        modifier = modifier.heightIn(min = 108.dp),
         shape = RoundedCornerShape(6.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFCFD8D3))
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(imageVector = icono, contentDescription = null, tint = Color(0xFF134E34), modifier = Modifier.size(26.dp))
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(text = titulo, fontSize = 12.sp, color = Color(0xFF1E2923), fontWeight = FontWeight.SemiBold)
+            Icon(
+                imageVector = icono,
+                contentDescription = null,
+                tint = Color(0xFF134E34),
+                modifier = Modifier.size(28.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = titulo,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
+                color = Color(0xFF1E2923),
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

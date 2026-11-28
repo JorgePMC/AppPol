@@ -27,13 +27,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.core.content.FileProvider
 import com.example.apppol.ui.components.BarraNavegacionInferior
 import com.example.apppol.ui.viewmodels.MainViewModel
 import java.io.File
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantallaMaCo(viewModel: MainViewModel, soloOffline: Boolean = false) {
+fun PantallaMaCo(
+    viewModel: MainViewModel,
+    soloOffline: Boolean = false,
+    onVolver: () -> Unit = {}
+) {
     val esDocente by viewModel.esDocente.collectAsState()
     val listaMateriales by viewModel.listaMateriales.collectAsState()
     val materialesOffline by viewModel.materialesOffline.collectAsState()
@@ -83,6 +89,25 @@ fun PantallaMaCo(viewModel: MainViewModel, soloOffline: Boolean = false) {
     }
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = when {
+                            soloOffline -> "Biblioteca Offline"
+                            esDocente -> "Gestión de Material Académico"
+                            else -> "Repositorio de Estudio"
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onVolver) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        },
         bottomBar = {
             if (!esDocente && !soloOffline) {
                 BarraNavegacionInferior(viewModel = viewModel)
@@ -98,22 +123,8 @@ fun PantallaMaCo(viewModel: MainViewModel, soloOffline: Boolean = false) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
                     .padding(16.dp)
             ) {
-                Text(
-                    text = when {
-                        soloOffline -> "BIBLIOTECA OFFLINE"
-                        esDocente -> "GESTIÓN DE MATERIAL ACADÉMICO"
-                        else -> "REPOSITORIO DE ESTUDIO"
-                    },
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = verdeInstitucional,
-                    modifier = Modifier.padding(bottom = 10.dp)
-                )
-
                 if (!esDocente && !soloOffline) {
                     TabRow(
                         selectedTabIndex = tabSeleccionada,

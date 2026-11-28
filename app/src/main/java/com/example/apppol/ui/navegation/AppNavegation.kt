@@ -11,11 +11,23 @@ import com.example.apppol.ui.screens.*
 import com.example.apppol.ui.viewmodels.MainViewModel
 import com.example.apppol.ui.viewmodels.NavigationEvent
 import kotlinx.coroutines.flow.collectLatest
+import androidx.navigation.compose.currentBackStackEntryAsState
 
 @Composable
 fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val navController = rememberNavController()
     val loginExitoso by viewModel.loginExitoso.collectAsState()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val rutaActual = navBackStackEntry?.destination?.route
+
+    LaunchedEffect(rutaActual) {
+        when (rutaActual) {
+            ScreenIn.Inicio.route -> viewModel.sincronizarPantallaActual(ScreenIn.Inicio)
+            ScreenIn.Materias.route -> viewModel.sincronizarPantallaActual(ScreenIn.Materias)
+            ScreenIn.Material.route -> viewModel.sincronizarPantallaActual(ScreenIn.Material)
+            ScreenIn.Perfil.route -> viewModel.sincronizarPantallaActual(ScreenIn.Perfil)
+        }
+    }
 
     LaunchedEffect(key1 = Unit) {
         viewModel.navigationEvents.collectLatest { event ->
@@ -59,7 +71,11 @@ fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compos
         }
 
         composable(route = "pantallaOffline") {
-            PantallaMaCo(viewModel = viewModel, soloOffline = true)
+            PantallaMaCo(
+                viewModel = viewModel,
+                soloOffline = true,
+                onVolver = { navController.popBackStack() }
+            )
         }
 
         composable(route = "pantallaDocente") {
@@ -101,7 +117,7 @@ fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compos
                 PantallaIn(
                     viewModel = viewModel,
                     onNavegarProgreso = { navController.navigate("pantallaProgreso") },
-                    onNavegarAsignaturas = { navController.navigate(ScreenIn.Materias.route) },
+                    onNavegarAsignaturas = { viewModel.navigateTo(ScreenIn.Materias) },
                     onNavegarConsultas = { navController.navigate("pantallaConsultas") },
                     onNavegarEvaluaciones = { navController.navigate("pantallaEvaluaciones") }
                 )
@@ -126,7 +142,8 @@ fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compos
                 PantallaProgreso(
                     viewModel = viewModel,
                     onNavegarConsultas = { navController.navigate("pantallaConsultas") },
-                    onNavegarAsignaturas = { navController.navigate(ScreenIn.Materias.route) }
+                    onNavegarAsignaturas = { navController.navigate(ScreenIn.Materias.route) },
+                    onVolver = { navController.popBackStack() }
                 )
             }
         }
@@ -135,7 +152,10 @@ fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compos
             if (!loginExitoso) {
                 LaunchedEffect(Unit) { navController.navigate("pantallaInSe") }
             } else {
-                PantallaMa(viewModel = viewModel)
+                PantallaMa(
+                    viewModel = viewModel,
+                    onVolver = { navController.popBackStack() }
+                )
             }
         }
 
@@ -143,7 +163,11 @@ fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compos
             if (!loginExitoso) {
                 LaunchedEffect(Unit) { navController.navigate("pantallaInSe") }
             } else {
-                PantallaMaCo(viewModel = viewModel, soloOffline = false)
+                PantallaMaCo(
+                    viewModel = viewModel,
+                    soloOffline = false,
+                    onVolver = { navController.popBackStack() }
+                )
             }
         }
 
@@ -153,6 +177,7 @@ fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compos
             } else {
                 PantallaPe(
                     viewModel = viewModel,
+                    onVolverInicio = { navController.popBackStack() },
                     onCerrarSesion = {
                         navController.navigate("pantallaInSe") {
                             popUpTo(0) { inclusive = true }
@@ -166,7 +191,10 @@ fun AppNavigation(viewModel: MainViewModel = androidx.lifecycle.viewmodel.compos
             if (!loginExitoso) {
                 LaunchedEffect(Unit) { navController.navigate("pantallaInSe") }
             } else {
-                PantallaConsultas(viewModel = viewModel)
+                PantallaConsultas(
+                    viewModel = viewModel,
+                    onVolver = { navController.popBackStack() }
+                )
             }
         }
     }

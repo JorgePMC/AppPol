@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.ArrowBack
 import com.example.apppol.ui.components.BarraNavegacionInferior
 import com.example.apppol.ui.viewmodels.MainViewModel
 
@@ -29,11 +30,13 @@ data class CatalogoRamo(
     val creditos: Int
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaProgreso(
     viewModel: MainViewModel,
     onNavegarConsultas: () -> Unit = {},
-    onNavegarAsignaturas: () -> Unit = {}
+    onNavegarAsignaturas: () -> Unit = {},
+    onVolver: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val nombreUsuario by viewModel.nombreUsuario.collectAsState()
@@ -69,6 +72,16 @@ fun PantallaProgreso(
     val restantes = (totalActividades - actividadesCompletadas).coerceAtLeast(0)
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Avance Académico", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onVolver) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        },
         bottomBar = {
             BarraNavegacionInferior(viewModel = viewModel)
         }
@@ -77,7 +90,6 @@ fun PantallaProgreso(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(18.dp)

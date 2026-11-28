@@ -14,7 +14,16 @@ class MainViewModel : ViewModel() {
     private val PnavigationEvents = MutableSharedFlow<NavigationEvent>()
     val navigationEvents: SharedFlow<NavigationEvent> = PnavigationEvents.asSharedFlow()
 
+    private val PantallaActual = MutableStateFlow<ScreenIn>(ScreenIn.Inicio)
+
+    val pantallaActual: StateFlow<ScreenIn> = PantallaActual.asStateFlow()
+
+    fun sincronizarPantallaActual(screen: ScreenIn) {
+        PantallaActual.value = screen
+    }
+
     fun navigateTo(route: ScreenIn) {
+        PantallaActual.value = route
         viewModelScope.launch {
             PnavigationEvents.emit(NavigationEvent.NavigateTo(route))
         }
@@ -34,7 +43,6 @@ class MainViewModel : ViewModel() {
 
     private val PcorreoUsuario = MutableStateFlow("")
     val correoUsuario: StateFlow<String> = PcorreoUsuario.asStateFlow()
-
     private val PisLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = PisLoading.asStateFlow()
 
@@ -152,6 +160,7 @@ class MainViewModel : ViewModel() {
         PlistaMateriales.value = emptyList()
         PlistaConsultas.value = emptyList()
         PramosEvaluados.value = hashMapOf("" to "")
+        PantallaActual.value = ScreenIn.Inicio
     }
 
     fun cargarMateriales() {

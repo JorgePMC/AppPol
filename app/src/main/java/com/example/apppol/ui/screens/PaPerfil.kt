@@ -1,24 +1,24 @@
 package com.example.apppol.ui.screens
 
-import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.apppol.R
@@ -26,10 +26,20 @@ import com.example.apppol.ui.components.BarraNavegacionInferior
 import com.example.apppol.ui.viewmodels.MainViewModel
 
 @Composable
-fun PantallaPe(viewModel: MainViewModel, onCerrarSesion: () -> Unit = {}) {
+fun PantallaPe(
+    viewModel: MainViewModel,
+    onVolverInicio: () -> Unit = {},
+    onCerrarSesion: () -> Unit = {}
+) {
     val nombreUsuario by viewModel.nombreUsuario.collectAsState()
+    val correoUsuario by viewModel.correoUsuario.collectAsState()
     val esDocente by viewModel.esDocente.collectAsState()
-    val context = LocalContext.current
+
+    val verdeInstitucional = Color(0xFF134E34)
+    val fondoMarfil = Color(0xFFF6F8F7)
+    val bordeSuave = Color(0xFFCFD8D3)
+    val rojoInstitucional = Color(0xFFB3261E)
+    val formaRecta = RoundedCornerShape(6.dp)
 
     Scaffold(
         bottomBar = {
@@ -42,68 +52,113 @@ fun PantallaPe(viewModel: MainViewModel, onCerrarSesion: () -> Unit = {}) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            color = MaterialTheme.colorScheme.surfaceVariant
+            color = fondoMarfil
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Avatar / Escudo
                 Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF1B6717),
-                    modifier = Modifier.size(100.dp)
+                    shape = formaRecta,
+                    color = verdeInstitucional,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Image(
                             painter = painterResource(id = R.drawable.logo_carabineros),
-                            contentDescription = null,
-                            modifier = Modifier.size(70.dp),
+                            contentDescription = "Logo",
+                            modifier = Modifier.size(56.dp),
                             contentScale = ContentScale.Fit
                         )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (esDocente) "DOCENTE INSTITUCIONAL" else "ALUMNO",
+                                color = Color(0xFFB7D8C7),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = nombreUsuario.trim().ifBlank { "ALUMNO" },
+                                color = Color.White,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Ficha Personal en Plataforma",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
 
                 Text(
-                    text = nombreUsuario,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = "DATOS INSTITUCIONALES",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = Color(0xFF4A5851)
                 )
 
-                Text(
-                    text = if (esDocente) "Rol: Docente Institucional" else "Rol: Alumno / Funcionario",
-                    color = Color.Gray,
-                    fontSize = 14.sp
-                )
-
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                // Tarjeta de Información con borde sutil y esquinas rectas
+                Surface(
+                    shape = formaRecta,
+                    color = Color.White,
+                    border = BorderStroke(1.dp, bordeSuave),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        ItemPerfil("Institución", "Carabineros de Chile")
-                        ItemPerfil("Unidad", "1a Comisaría Santiago Central")
-                        ItemPerfil("Estado en Plataforma", "Activo")
+                        ItemPerfil(
+                            etiqueta = "Correo Electrónico",
+                            valor = correoUsuario.trim().ifBlank { "No registrado" }
+                        )
+                        ItemPerfil(
+                            etiqueta = "Institución",
+                            valor = "Carabineros de Chile"
+                        )
+                        ItemPerfil(
+                            etiqueta = "Estado",
+                            valor = "Activo"
+                        )
                     }
                 }
 
-                Button(
-                    onClick = {
-                        Toast.makeText(context, "Para una futura actualización", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(imageVector = Icons.Default.Person, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Editar Datos de Perfil")
+                // Botón exclusivo para Docente con la estética de Inicio de Sesión
+                if (esDocente) {
+                    Button(
+                        onClick = onVolverInicio,
+                        shape = formaRecta,
+                        colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = "VOLVER AL INICIO",
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
                 }
 
                 OutlinedButton(
@@ -111,13 +166,29 @@ fun PantallaPe(viewModel: MainViewModel, onCerrarSesion: () -> Unit = {}) {
                         viewModel.cerrarSesion()
                         onCerrarSesion()
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Red)
+                    shape = formaRecta,
+                    border = BorderStroke(1.dp, rojoInstitucional),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = rojoInstitucional
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.ExitToApp, contentDescription = null)
+                    Icon(
+                        imageVector = Icons.Default.ExitToApp,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Cerrar Sesión")
+                    Text(
+                        text = "Cerrar Sesión",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -127,9 +198,20 @@ fun PantallaPe(viewModel: MainViewModel, onCerrarSesion: () -> Unit = {}) {
 fun ItemPerfil(etiqueta: String, valor: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = etiqueta, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        Text(text = valor, fontSize = 13.sp, color = Color.DarkGray)
+        Text(
+            text = etiqueta,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            color = Color(0xFF5A6861)
+        )
+        Text(
+            text = valor,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color(0xFF1E2923)
+        )
     }
 }

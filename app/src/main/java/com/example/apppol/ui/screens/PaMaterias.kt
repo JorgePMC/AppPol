@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.ArrowBack
 import com.example.apppol.ui.components.BarraNavegacionInferior
 import com.example.apppol.ui.viewmodels.MainViewModel
 
@@ -37,8 +38,12 @@ data class MateriaItem(
     val unidades: List<String>
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantallaMa(viewModel: MainViewModel) {
+fun PantallaMa(
+    viewModel: MainViewModel,
+    onVolver: () -> Unit = {}
+) {
     val esDocente by viewModel.esDocente.collectAsState()
     val materiales by viewModel.listaMateriales.collectAsState()
     val progreso by viewModel.progreso.collectAsState()
@@ -62,6 +67,21 @@ fun PantallaMa(viewModel: MainViewModel) {
     )
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (esDocente) "Cátedras a Cargo" else "Aula de Asignaturas",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onVolver) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        },
         bottomBar = {
             if (!esDocente) {
                 BarraNavegacionInferior(viewModel = viewModel)
@@ -77,32 +97,15 @@ fun PantallaMa(viewModel: MainViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = if (esDocente) "CÁTEDRAS A CARGO" else "AULA DE ASIGNATURAS",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = verdeInstitucional
-                        )
-                        Text(
-                            text = "Seleccione una cátedra para estudiar sus unidades y apuntes",
-                            fontSize = 12.sp,
-                            color = Color(0xFF5A6861)
-                        )
-                    }
-                    Icon(Icons.Default.MenuBook, contentDescription = null, tint = verdeInstitucional, modifier = Modifier.size(30.dp))
-                }
+                Text(
+                    text = "Seleccione una cátedra para estudiar sus unidades y apuntes",
+                    fontSize = 12.sp,
+                    color = Color(0xFF5A6861)
+                )
 
                 listaMaterias.forEach { materia ->
                     var expandido by remember { mutableStateOf(materia.id == 2) }

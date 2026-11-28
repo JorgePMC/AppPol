@@ -126,27 +126,34 @@ fun PantallaIn(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Campaign, contentDescription = null, tint = verdeInstitucional, modifier = Modifier.size(20.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.Campaign,
+                                contentDescription = null,
+                                tint = verdeInstitucional,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
-                                    text = comunicadoTitulo,
+                                    text = comunicadoTitulo.trim(),
                                     fontWeight = FontWeight.Bold,
                                     color = verdeInstitucional,
                                     fontSize = 13.sp
                                 )
+                                Text(
+                                    text = "Por: ${comunicadoAutor.trim()}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF5A6861)
+                                )
                             }
-                            Text(
-                                text = "Por: $comunicadoAutor",
-                                fontSize = 11.sp,
-                                color = Color(0xFF5A6861)
-                            )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = comunicadoCuerpo,
                             fontSize = 13.sp,
@@ -156,7 +163,8 @@ fun PantallaIn(
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
                                 onClick = {
@@ -165,13 +173,22 @@ fun PantallaIn(
                                 },
                                 enabled = !enterado,
                                 shape = formaRecta,
-                                border = BorderStroke(1.dp, if (enterado) bordeSuave else verdeInstitucional),
-                                modifier = Modifier.weight(1f)
+                                border = BorderStroke(1.dp, verdeInstitucional),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = verdeInstitucional,
+                                    disabledContainerColor = verdeInstitucional,
+                                    disabledContentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
                             ) {
                                 Text(
-                                    text = if (enterado) "Toma de Conocimiento OK" else "Marcar Enterado",
+                                    text = if (enterado) "¡ENTERADO!" else "Marcar Enterado",
                                     fontSize = 11.sp,
-                                    color = if (enterado) Color.Gray else verdeInstitucional
+                                    fontWeight = if (enterado) FontWeight.Bold else FontWeight.SemiBold,
+                                    letterSpacing = if (enterado) 0.5.sp else 0.sp
                                 )
                             }
 
@@ -179,7 +196,12 @@ fun PantallaIn(
                                 onClick = onNavegarConsultas,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Consultar al Docente", fontSize = 11.sp, color = verdeInstitucional, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "Consultar al Docente",
+                                    fontSize = 11.sp,
+                                    color = verdeInstitucional,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
