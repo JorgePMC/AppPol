@@ -10,12 +10,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.ArrowBack
 import com.example.apppol.ui.components.BarraNavegacionInferior
 import com.example.apppol.ui.viewmodels.MainViewModel
 
@@ -110,7 +109,7 @@ fun PantallaMa(
                 listaMaterias.forEach { materia ->
                     var expandido by remember { mutableStateOf(materia.id == 2) }
                     val materialesDelRamo = materiales.filter {
-                        it.ramo.contains(materia.nombre.take(12), ignoreCase = true)
+                        it.ramo.orEmpty().contains(materia.nombre.take(12), ignoreCase = true)
                     }
 
                     Surface(
@@ -209,19 +208,21 @@ fun PantallaMa(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Column(modifier = Modifier.padding(10.dp)) {
-                                                    Text(text = mat.titulo, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                                    Text(text = mat.descripcion, fontSize = 12.sp, color = Color(0xFF4A5851))
+                                                    Text(text = mat.titulo.orEmpty(), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                    Text(text = mat.descripcion.orEmpty(), fontSize = 12.sp, color = Color(0xFF4A5851))
                                                     if (!esDocente) {
                                                         Spacer(modifier = Modifier.height(6.dp))
                                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             OutlinedButton(
                                                                 onClick = {
-                                                                    viewModel.descargarMaterialOffline(context, mat) { ok ->
-                                                                        Toast.makeText(
-                                                                            context,
-                                                                            if (ok) "Guardado offline" else "Error al descargar",
-                                                                            Toast.LENGTH_SHORT
-                                                                        ).show()
+                                                                    Toast.makeText(context, "Descargando...", Toast.LENGTH_SHORT).show()
+                                                                    viewModel.descargarMaterialOffline(context, mat) { descargado ->
+                                                                        if (descargado != null) {
+                                                                            Toast.makeText(context, "Guardado en Descargas y Biblioteca Offline", Toast.LENGTH_SHORT).show()
+                                                                            abrirArchivoLocal(context, descargado.rutaLocal)
+                                                                        } else {
+                                                                            Toast.makeText(context, "Archivo antiguo sin adjunto; sube uno nuevo.", Toast.LENGTH_LONG).show()
+                                                                        }
                                                                     }
                                                                 },
                                                                 shape = formaRecta,

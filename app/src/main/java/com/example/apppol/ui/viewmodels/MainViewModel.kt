@@ -1,6 +1,8 @@
 package com.example.apppol.ui.viewmodels
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.apppol.data.*
@@ -8,6 +10,9 @@ import com.example.apppol.network.RetrofitClient
 import com.example.apppol.ui.navegation.ScreenIn
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 class MainViewModel : ViewModel() {
 
@@ -15,7 +20,6 @@ class MainViewModel : ViewModel() {
     val navigationEvents: SharedFlow<NavigationEvent> = PnavigationEvents.asSharedFlow()
 
     private val PantallaActual = MutableStateFlow<ScreenIn>(ScreenIn.Inicio)
-
     val pantallaActual: StateFlow<ScreenIn> = PantallaActual.asStateFlow()
 
     fun sincronizarPantallaActual(screen: ScreenIn) {
@@ -43,6 +47,7 @@ class MainViewModel : ViewModel() {
 
     private val PcorreoUsuario = MutableStateFlow("")
     val correoUsuario: StateFlow<String> = PcorreoUsuario.asStateFlow()
+
     private val PisLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = PisLoading.asStateFlow()
 
@@ -177,34 +182,55 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun subirMaterial(
+    // Subida directa por Multipart a tu propio backend Django
+    fun subirMaterialConArchivo(
+        context: Context,
+        uriArchivo: Uri?,
         titulo: String,
         unidad: String,
         ramo: String,
         descripcion: String,
-        urlPdf: String,
         onResultado: (Boolean, String) -> Unit
     ) {
         val auth = Ptoken.value ?: return
         viewModelScope.launch {
             PisLoading.value = true
             try {
-                val urlFinal = if (urlPdf.isBlank() || !urlPdf.trim().startsWith("http")) {
-                    "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
-                } else {
-                    urlPdf.trim()
+                val textoPlano = "text/plain".toMediaTypeOrNull()
+                val tituloPart = titulo.trim().toRequestBody(textoPlano)
+                val unidadPart = unidad.ifBlank { "Unidad 1" }.toRequestBody(textoPlano)
+                val ramoPart = ramo.ifBlank { "Procedimientos Policiales II" }.toRequestBody(textoPlano)
+                val descPart = descripcion.ifBlank { "Material oficial de estudio" }.toRequestBody(textoPlano)
+
+                var archivoPart: MultipartBody.Part? = null
+                if (uriArchivo != null) {
+                    var nombreArchivo = "archivo_${System.currentTimeMillis()}.pdf"
+                    context.contentResolver.query(uriArchivo, null, null, null, null)?.use { cursor ->
+                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (cursor.moveToFirst() && idx >= 0) {
+                            nombreArchivo = cursor.getString(idx)
+                        }
+                    }
+                    val mime = context.contentResolver.getType(uriArchivo) ?: "application/octet-stream"
+                    val bytes = context.contentResolver.openInputStream(uriArchivo)?.use { it.readBytes() }
+                    if (bytes != null) {
+                        val reqFile = bytes.toRequestBody(mime.toMediaTypeOrNull())
+                        archivoPart = MultipartBody.Part.createFormData("archivo", nombreArchivo, reqFile)
+                    }
                 }
-                val request = CrearMaterialRequest(
-                    titulo = titulo.trim(),
-                    unidad = unidad.ifBlank { "Unidad 1" },
-                    ramo = ramo.ifBlank { "Procedimientos Policiales II" },
-                    descripcion = descripcion.ifBlank { "Material oficial de estudio" },
-                    url_pdf = urlFinal
+
+                val response = RetrofitClient.apiService.crearMaterialMultipart(
+                    token = auth,
+                    titulo = tituloPart,
+                    unidad = unidadPart,
+                    ramo = ramoPart,
+                    descripcion = descPart,
+                    archivo = archivoPart
                 )
-                val response = RetrofitClient.apiService.crearMaterial(auth, request)
+
                 if (response.isSuccessful) {
                     cargarMateriales()
-                    onResultado(true, "Material cargado a la unidad con éxito")
+                    onResultado(true, "Archivo subido al servidor con éxito")
                 } else {
                     val detalle = response.errorBody()?.string()?.take(120) ?: ""
                     onResultado(false, "Error (${response.code()}): $detalle")
@@ -217,14 +243,18 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun descargarMaterialOffline(context: Context, material: MaterialDto, onResultado: (Boolean) -> Unit) {
+    fun descargarMaterialOffline(
+        context: Context,
+        material: MaterialDto,
+        onResultado: (MaterialOffline?) -> Unit
+    ) {
         viewModelScope.launch {
             val db = OfflineDbHelper(context)
-            val exito = db.descargarYGuardar(context, material)
-            if (exito) {
+            val guardado = db.descargarYGuardar(context, material)
+            if (guardado != null) {
                 PmaterialesOffline.value = db.obtenerDescargados()
             }
-            onResultado(exito)
+            onResultado(guardado)
         }
     }
 
@@ -322,7 +352,7 @@ class MainViewModel : ViewModel() {
         PramosEvaluados.value = actualizado
 
         val matRamo = PlistaMateriales.value.firstOrNull {
-            it.ramo.equals(ramo, ignoreCase = true) && !Pprogreso.value.idsCompletados.contains(it.id)
+            it.ramo.orEmpty().equals(ramo, ignoreCase = true) && !Pprogreso.value.idsCompletados.contains(it.id)
         }
         if (matRamo != null) {
             marcarMaterialCompletado(matRamo.id)

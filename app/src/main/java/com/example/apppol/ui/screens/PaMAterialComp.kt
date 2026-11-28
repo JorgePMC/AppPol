@@ -1,8 +1,10 @@
 package com.example.apppol.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
@@ -27,11 +30,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.core.content.FileProvider
 import com.example.apppol.ui.components.BarraNavegacionInferior
 import com.example.apppol.ui.viewmodels.MainViewModel
 import java.io.File
+
+fun abrirArchivoLocal(context: Context, rutaLocal: String) {
+    try {
+        val archivo = File(rutaLocal)
+        val extension = archivo.extension.lowercase()
+        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "*/*"
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", archivo)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        context.startActivity(Intent.createChooser(intent, "Abrir archivo con..."))
+    } catch (e: Exception) {
+        Toast.makeText(context, "Guardado en Descargas/AulaPolicial (${File(rutaLocal).name})", Toast.LENGTH_LONG).show()
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,7 +155,7 @@ fun PantallaMaCo(
                     }
                 }
 
-                // FORMULARIO DOCENTE CON SELECTOR DE ARCHIVO REAL
+                // FORMULARIO DOCENTE CON SUBIDA MULTIPART DIRECTA A DJANGO
                 if (esDocente && !soloOffline) {
                     Surface(
                         modifier = Modifier
@@ -193,10 +211,9 @@ fun PantallaMaCo(
                                 singleLine = true
                             )
 
-                            // BOTÓN NATIVO PARA ADJUNTAR ARCHIVO DESDE EL TELÉFONO
                             OutlinedButton(
                                 onClick = {
-                                    selectorArchivoLauncher.launch(arrayOf("application/pdf", "*/*"))
+                                    selectorArchivoLauncher.launch(arrayOf("*/*"))
                                 },
                                 shape = formaRecta,
                                 border = BorderStroke(1.dp, verdeInstitucional),
@@ -205,42 +222,32 @@ fun PantallaMaCo(
                                 Icon(Icons.Default.AttachFile, contentDescription = null, tint = verdeInstitucional, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (archivoSeleccionadoNombre.isNotBlank()) "Archivo: $archivoSeleccionadoNombre" else "Seleccionar Archivo PDF del Dispositivo",
+                                    text = if (archivoSeleccionadoNombre.isNotBlank()) "Archivo: $archivoSeleccionadoNombre" else "Seleccionar Archivo del Dispositivo (PDF, Foto, etc.)",
                                     color = verdeInstitucional,
-                                    fontSize = 13.sp
+                                    fontSize = 12.sp
                                 )
                             }
 
                             if (isLoading) {
-                                CircularProgressIndicator(color = verdeInstitucional, modifier = Modifier.align(Alignment.End))
+                                Row(
+                                    modifier = Modifier.align(Alignment.End),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CircularProgressIndicator(color = verdeInstitucional, modifier = Modifier.size(22.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Subiendo archivo al servidor...", fontSize = 12.sp, color = verdeInstitucional)
+                                }
                             } else {
                                 Button(
                                     onClick = {
-                                        if (nuevoTitulo.isNotBlank() && nuevaUnidad.isNotBlank()) {
-                                            // Copiar archivo seleccionado localmente para respaldo inmediato y sincronizar con nube
-                                            if (archivoSeleccionadoUri != null) {
-                                                try {
-                                                    val dir = File(context.filesDir, "materiales_docente")
-                                                    if (!dir.exists()) dir.mkdirs()
-                                                    val destino = File(dir, archivoSeleccionadoNombre.ifBlank { "doc.pdf" })
-                                                    context.contentResolver.openInputStream(archivoSeleccionadoUri!!)?.use { input ->
-                                                        destino.outputStream().use { output -> input.copyTo(output) }
-                                                    }
-                                                } catch (_: Exception) { }
-                                            }
-
-                                            val descConArchivo = if (archivoSeleccionadoNombre.isNotBlank()) {
-                                                "${nuevaDescripcion.ifBlank { "Documento adjunto" }} [Archivo: $archivoSeleccionadoNombre]"
-                                            } else {
-                                                nuevaDescripcion.ifBlank { "Material oficial de cátedra" }
-                                            }
-
-                                            viewModel.subirMaterial(
+                                        if (nuevoTitulo.isNotBlank() && nuevaUnidad.isNotBlank() && archivoSeleccionadoUri != null) {
+                                            viewModel.subirMaterialConArchivo(
+                                                context = context,
+                                                uriArchivo = archivoSeleccionadoUri,
                                                 titulo = nuevoTitulo,
                                                 unidad = nuevaUnidad,
                                                 ramo = nuevoRamo,
-                                                descripcion = descConArchivo,
-                                                urlPdf = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+                                                descripcion = nuevaDescripcion.ifBlank { "Material oficial de cátedra" }
                                             ) { exito, mensaje ->
                                                 Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
                                                 if (exito) {
@@ -252,7 +259,7 @@ fun PantallaMaCo(
                                                 }
                                             }
                                         } else {
-                                            Toast.makeText(context, "Ingrese Título y Unidad", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Completa Título, Unidad y selecciona un archivo", Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     shape = formaRecta,
@@ -282,20 +289,20 @@ fun PantallaMaCo(
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text(
-                                        text = "${material.unidad.uppercase()} • ${material.ramo}",
+                                        text = "${material.unidad.orEmpty().uppercase()} • ${material.ramo.orEmpty()}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = verdeInstitucional
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = material.titulo,
+                                        text = material.titulo.orEmpty(),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF1E2923)
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text(text = material.descripcion, fontSize = 13.sp, color = Color(0xFF4A5851))
+                                    Text(text = material.descripcion.orEmpty(), fontSize = 13.sp, color = Color(0xFF4A5851))
 
                                     if (!esDocente) {
                                         Spacer(modifier = Modifier.height(10.dp))
@@ -305,10 +312,14 @@ fun PantallaMaCo(
                                         ) {
                                             OutlinedButton(
                                                 onClick = {
-                                                    Toast.makeText(context, "Descargando documento...", Toast.LENGTH_SHORT).show()
-                                                    viewModel.descargarMaterialOffline(context, material) { ok ->
-                                                        val msg = if (ok) "Documento guardado en Biblioteca Offline" else "Error al descargar"
-                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, "Descargando archivo...", Toast.LENGTH_SHORT).show()
+                                                    viewModel.descargarMaterialOffline(context, material) { descargado ->
+                                                        if (descargado != null) {
+                                                            Toast.makeText(context, "Descargado en el teléfono y Biblioteca Offline", Toast.LENGTH_SHORT).show()
+                                                            abrirArchivoLocal(context, descargado.rutaLocal)
+                                                        } else {
+                                                            Toast.makeText(context, "Este archivo antiguo no tiene adjunto; sube uno nuevo.", Toast.LENGTH_LONG).show()
+                                                        }
                                                     }
                                                 },
                                                 shape = formaRecta,
@@ -366,26 +377,14 @@ fun PantallaMaCo(
                                         Text(text = item.descripcion, fontSize = 13.sp, color = Color(0xFF4A5851))
                                         Spacer(modifier = Modifier.height(10.dp))
                                         Button(
-                                            onClick = {
-                                                try {
-                                                    val archivo = File(item.rutaLocal)
-                                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", archivo)
-                                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                                        setDataAndType(uri, "application/pdf")
-                                                        flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                                    }
-                                                    context.startActivity(intent)
-                                                } catch (e: Exception) {
-                                                    Toast.makeText(context, "Archivo local en: ${item.rutaLocal}", Toast.LENGTH_LONG).show()
-                                                }
-                                            },
+                                            onClick = { abrirArchivoLocal(context, item.rutaLocal) },
                                             shape = formaRecta,
                                             colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
                                             modifier = Modifier.align(Alignment.End)
                                         ) {
                                             Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Abrir Documento", fontSize = 12.sp)
+                                            Text("Abrir Archivo", fontSize = 12.sp)
                                         }
                                     }
                                 }

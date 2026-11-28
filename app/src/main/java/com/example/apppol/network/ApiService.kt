@@ -1,6 +1,8 @@
 package com.example.apppol.network
 
 import com.example.apppol.data.*
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -15,10 +17,15 @@ interface ApiService {
     @GET("api/materiales")
     suspend fun getMateriales(@Header("Authorization") token: String): Response<List<MaterialDto>>
 
+    @Multipart
     @POST("api/materiales")
-    suspend fun crearMaterial(
+    suspend fun crearMaterialMultipart(
         @Header("Authorization") token: String,
-        @Body request: CrearMaterialRequest
+        @Part("titulo") titulo: RequestBody,
+        @Part("unidad") unidad: RequestBody,
+        @Part("ramo") ramo: RequestBody,
+        @Part("descripcion") descripcion: RequestBody,
+        @Part archivo: MultipartBody.Part?
     ): Response<MaterialDto>
 
     @GET("api/mensajes")
