@@ -75,6 +75,13 @@ fun PantallaMaCo(
     var nuevoTitulo by remember { mutableStateOf("") }
     var nuevaUnidad by remember { mutableStateOf("") }
     var nuevoRamo by remember { mutableStateOf("Procedimientos Policiales II") }
+    var ramoExpandido by remember { mutableStateOf(false) }
+    val ramosDisponibles = listOf(
+        "Procedimientos Policiales II",
+        "Derechos Humanos y Uso de la Fuerza",
+        "Derecho Penal y Procesal",
+        "Admin. y Gestión en Seguridad Pública"
+    )
     var nuevaDescripcion by remember { mutableStateOf("") }
     var archivoSeleccionadoNombre by remember { mutableStateOf("") }
     var archivoSeleccionadoUri by remember { mutableStateOf<Uri?>(null) }
@@ -192,14 +199,40 @@ fun PantallaMaCo(
                                     modifier = Modifier.weight(1f),
                                     singleLine = true
                                 )
-                                OutlinedTextField(
-                                    value = nuevoRamo,
-                                    onValueChange = { nuevoRamo = it },
-                                    label = { Text("Asignatura") },
-                                    shape = formaCampo,
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true
-                                )
+                                ExposedDropdownMenuBox(
+                                    expanded = ramoExpandido,
+                                    onExpandedChange = { ramoExpandido = !ramoExpandido },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    OutlinedTextField(
+                                        value = nuevoRamo,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("Asignatura") },
+                                        trailingIcon = {
+                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = ramoExpandido)
+                                        },
+                                        shape = formaCampo,
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .menuAnchor()
+                                            .fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = ramoExpandido,
+                                        onDismissRequest = { ramoExpandido = false }
+                                    ) {
+                                        ramosDisponibles.forEach { opcion ->
+                                            DropdownMenuItem(
+                                                text = { Text(opcion, fontSize = 13.sp) },
+                                                onClick = {
+                                                    nuevoRamo = opcion
+                                                    ramoExpandido = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             OutlinedTextField(
